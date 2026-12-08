@@ -1,0 +1,343 @@
+openapi: 3.0.3
+
+info:
+  title: Movie Night Planner API
+  description: REST API for movie searches, user preferences, and personalized movie recommendations.
+  version: 1.0.0
+  contact:
+    name: Hunter Zaphyr
+
+servers:
+  - url: http://127.0.0.1:5003
+    description: Recommendation Service
+
+tags:
+  - name: Movies
+  - name: Preferences
+  - name: Recommendations
+
+paths:
+
+  /movies:
+    servers:
+      - url: http://127.0.0.1:5001
+    get:
+      tags: [Movies]
+      summary: Search movies by title
+      parameters:
+        - name: title
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Interstellar
+      responses:
+        '200':
+          description: Movies found successfully
+          content:
+            application/json:
+              example:
+                - id: 157336
+                  title: Interstellar
+                  release_date: "2014-11-04"
+                  overview: A space exploration adventure.
+                  rating: 8.494
+                  genre_ids: [12, 18, 878]
+        '400':
+          description: Missing movie title
+        '404':
+          description: No movies found
+        '502':
+          description: External movie API unavailable
+
+  /movies/genre:
+    servers:
+      - url: http://127.0.0.1:5001
+    get:
+      tags: [Movies]
+      summary: Search released movies by genre
+      parameters:
+        - name: genre
+          in: query
+          required: true
+          schema:
+            type: string
+          example: action
+      responses:
+        '200':
+          description: List of matching movies
+          content:
+            application/json:
+              example:
+                - id: 27205
+                  title: Inception
+                  release_date: "2010-07-15"
+                  overview: A thief enters people's dreams.
+                  rating: 8.4
+                  genre_ids: [28, 878, 12]
+        '400':
+          description: Invalid genre
+        '502':
+          description: External movie API unavailable
+
+  /movies/{movie_id}:
+    servers:
+      - url: http://127.0.0.1:5001
+    get:
+      tags: [Movies]
+      summary: Retrieve detailed movie information
+      parameters:
+        - name: movie_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 157336
+      responses:
+        '200':
+          description: Movie details retrieved
+          content:
+            application/json:
+              example:
+                id: 157336
+                title: Interstellar
+                overview: A space exploration adventure.
+                release_date: "2014-11-04"
+                rating: 8.494
+                runtime: 169
+                genres:
+                  - Adventure
+                  - Drama
+                  - Science Fiction
+        '404':
+          description: Movie not found
+        '502':
+          description: External movie API unavailable
+
+  /preferences:
+    servers:
+      - url: http://127.0.0.1:5002
+
+    get:
+      tags: [Preferences]
+      summary: Retrieve saved favorite genres
+      responses:
+        '200':
+          description: Preferences retrieved
+          content:
+            application/json:
+              example:
+                genres: [action, comedy]
+
+    post:
+      tags: [Preferences]
+      summary: Save favorite genres
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+            example:
+              genres: [action, comedy]
+      responses:
+        '200':
+          description: Preferences saved
+          content:
+            application/json:
+              example:
+                message: Preferences saved
+                preferences:
+                  genres: [action, comedy]
+        '400':
+          description: Invalid request data
+
+    put:
+      tags: [Preferences]
+      summary: Update favorite genres
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+            example:
+              genres: [horror, thriller]
+      responses:
+        '200':
+          description: Preferences updated
+          content:
+            application/json:
+              example:
+                message: Preferences saved
+                preferences:
+                  genres: [horror, thriller]
+        '400':
+          description: Invalid request data
+
+    delete:
+      tags: [Preferences]
+      summary: Clear saved preferences
+      responses:
+        '200':
+          description: Preferences deleted
+          content:
+            application/json:
+              example:
+                message: Preferences deleted
+
+  /recommendations:
+    get:
+      tags: [Recommendations]
+      summary: Generate a personalized movie recommendation
+      responses:
+        '200':
+          description: Movie recommendation generated
+          content:
+            application/json:
+              example:
+                selected_genre: action
+                recommendation:
+                  id: 27205
+                  title: Inception
+                  release_date: "2010-07-15"
+                  overview: A thief enters people's dreams.
+                  rating: 8.4
+                  genre_ids: [28, 878, 12]
+        '400':
+          description: No saved favorite genres
+        '404':
+          description: No matching movies found
+        '503':
+          description: Unable to retrieve recommendations
+
+  /api/movies:
+    get:
+      tags: [Movies]
+      summary: Forward movie title search to Movie Service
+      parameters:
+        - name: title
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Interstellar
+      responses:
+        '200':
+          description: Movie search results
+        '400':
+          description: Missing title
+        '404':
+          description: No movies found
+        '502':
+          description: External movie API unavailable
+        '503':
+          description: Movie Service unavailable
+
+  /api/movies/genre:
+    get:
+      tags: [Movies]
+      summary: Forward genre search to Movie Service
+      parameters:
+        - name: genre
+          in: query
+          required: true
+          schema:
+            type: string
+          example: action
+      responses:
+        '200':
+          description: Movie search results
+        '400':
+          description: Invalid genre
+        '502':
+          description: External movie API unavailable
+        '503':
+          description: Movie Service unavailable
+
+  /api/movies/{movie_id}:
+    get:
+      tags: [Movies]
+      summary: Forward movie details request to Movie Service
+      parameters:
+        - name: movie_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 157336
+      responses:
+        '200':
+          description: Movie details
+        '404':
+          description: Movie not found
+        '502':
+          description: External movie API unavailable
+        '503':
+          description: Movie Service unavailable
+
+  /api/preferences:
+    get:
+      tags: [Preferences]
+      summary: Retrieve preferences through the Recommendation Service
+      responses:
+        '200':
+          description: Saved preferences
+        '503':
+          description: Preference Service unavailable
+
+    post:
+      tags: [Preferences]
+      summary: Save preferences through the Recommendation Service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: Preferences saved
+        '400':
+          description: Invalid request data
+        '503':
+          description: Preference Service unavailable
+
+    put:
+      tags: [Preferences]
+      summary: Update preferences through the Recommendation Service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: Preferences updated
+        '400':
+          description: Invalid request data
+        '503':
+          description: Preference Service unavailable
+
+    delete:
+      tags: [Preferences]
+      summary: Clear preferences through the Recommendation Service
+      responses:
+        '200':
+          description: Preferences deleted
+        '503':
+          description: Preference Service unavailable
+
+components:
+  schemas:
+    Preferences:
+      type: object
+      required:
+        - genres
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+          example: [action, comedy]

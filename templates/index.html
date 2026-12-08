@@ -1,0 +1,448 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Night Planner</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #121212;
+            color: white;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #e50914;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        section {
+            background: #1e1e1e;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+        }
+
+        input, select {
+            padding: 10px;
+            background: #303030;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 5px;
+        }
+
+        button {
+            background: #e50914;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #b20710;
+        }
+
+        #preferences {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        #results {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .movie {
+            background: #303030;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .movie h3 {
+            margin-top: 0;
+        }
+
+        .rating {
+            color: gold;
+        }
+
+        .details {
+            border-top: 1px solid #555;
+            margin-top: 15px;
+            padding-top: 10px;
+        }
+
+        #status {
+            color: lightgreen;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Movie Night Planner</h1>
+
+    <section>
+        <h2>Search Movies</h2>
+
+        <input id="title" type="text"
+               placeholder="Enter a movie title">
+
+        <button onclick="searchMovies()">Search</button>
+    </section>
+
+    <section>
+        <h2>Browse by Genre</h2>
+
+        <select id="genre"></select>
+
+        <button onclick="searchGenre()">Browse</button>
+    </section>
+
+    <section>
+        <h2>Your Favorite Genres</h2>
+
+        <div id="preferences"></div>
+
+        <button onclick="savePreferences()">
+            Save Preferences
+        </button>
+
+        <button onclick="clearPreferences()">
+            Clear Preferences
+        </button>
+
+        <p id="status"></p>
+    </section>
+
+    <section>
+        <h2>Movie Recommendations</h2>
+
+        <p>Find a movie based on your favorite genres.</p>
+
+        <button onclick="recommendMovie()">
+            Recommend a Movie
+        </button>
+    </section>
+
+    <section>
+        <h2 id="resultsTitle">Movie Results</h2>
+
+        <div id="results"></div>
+    </section>
+
+</div>
+
+<script>
+
+    const genres = [
+        "action", "adventure", "animation",
+        "comedy", "crime", "documentary",
+        "drama", "family", "fantasy",
+        "history", "horror", "music",
+        "mystery", "romance", "science fiction",
+        "thriller", "war", "western"
+    ];
+
+    const genreSelect = document.getElementById("genre");
+    const preferences = document.getElementById("preferences");
+
+    function capitalize(text) {
+        return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    // Create genre dropdown and preference checkboxes
+    genres.forEach(genre => {
+        const option = document.createElement("option");
+        option.value = genre;
+        option.textContent = capitalize(genre);
+        genreSelect.appendChild(option);
+
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.value = genre;
+
+        label.appendChild(checkbox);
+        label.append(" " + capitalize(genre));
+
+        preferences.appendChild(label);
+    });
+
+
+    // Send requests to the backend
+    async function apiRequest(url, options = {}) {
+        const response = await fetch(url, options);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Request failed");
+        }
+
+        return data;
+    }
+
+
+    // Display movie results
+    function showMovies(movies) {
+        const results = document.getElementById("results");
+
+        results.replaceChildren();
+
+        if (movies.length === 0) {
+            results.textContent = "No movies found.";
+            return;
+        }
+
+        movies.forEach(movie => {
+            const card = document.createElement("div");
+            card.className = "movie";
+
+            const title = document.createElement("h3");
+            title.textContent = movie.title;
+
+            const rating = document.createElement("p");
+            rating.className = "rating";
+            rating.textContent =
+                "Rating: " + Number(movie.rating).toFixed(1) + "/10";
+
+            const release = document.createElement("p");
+            release.textContent =
+                "Release Date: " + (movie.release_date || "Unknown");
+
+            const overview = document.createElement("p");
+            overview.textContent =
+                movie.overview || "No description available.";
+
+            const button = document.createElement("button");
+            button.textContent = "View Details";
+
+            const details = document.createElement("div");
+            details.className = "details";
+            details.hidden = true;
+
+            button.onclick = () => {
+                viewDetails(movie.id, details, button);
+            };
+
+            card.append(
+                title, rating, release,
+                overview, button, details
+            );
+
+            results.appendChild(card);
+        });
+    }
+
+
+    // Retrieve additional movie details
+    async function viewDetails(movieId, details, button) {
+
+        if (!details.hidden) {
+            details.hidden = true;
+            button.textContent = "View Details";
+            return;
+        }
+
+        details.hidden = false;
+        details.textContent = "Loading details...";
+        button.disabled = true;
+
+        try {
+            const movie = await apiRequest(
+                "/api/movies/" + movieId
+            );
+
+            details.replaceChildren();
+
+            const runtime = document.createElement("p");
+            runtime.textContent =
+                "Runtime: " + (movie.runtime
+                    ? movie.runtime + " minutes"
+                    : "Unknown");
+
+            const genreList = document.createElement("p");
+            genreList.textContent =
+                "Genres: " + movie.genres.join(", ");
+
+            details.append(runtime, genreList);
+
+            button.textContent = "Hide Details";
+
+        } catch (error) {
+            details.textContent = error.message;
+            button.textContent = "Hide Details";
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+
+    // Display errors
+    function showError(error) {
+        document.getElementById("results").textContent =
+            error.message;
+    }
+
+
+    // Search movies by title
+    async function searchMovies() {
+        const title = document.getElementById("title").value;
+
+        document.getElementById("resultsTitle").textContent =
+            "Search Results";
+
+        try {
+            const movies = await apiRequest(
+                "/api/movies?title=" + encodeURIComponent(title)
+            );
+
+            showMovies(movies);
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+
+    // Search movies by genre
+    async function searchGenre() {
+        const genre = genreSelect.value;
+
+        document.getElementById("resultsTitle").textContent =
+            capitalize(genre) + " Movies";
+
+        try {
+            const movies = await apiRequest(
+                "/api/movies/genre?genre=" +
+                encodeURIComponent(genre)
+            );
+
+            showMovies(movies);
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+
+    // Load saved preferences
+    async function loadPreferences() {
+        try {
+            const data = await apiRequest("/api/preferences");
+
+            document.querySelectorAll(
+                "#preferences input"
+            ).forEach(checkbox => {
+                checkbox.checked =
+                    data.genres.includes(checkbox.value);
+            });
+
+        } catch (error) {
+            document.getElementById("status").textContent =
+                error.message;
+        }
+    }
+
+
+    // Save favorite genres
+    async function savePreferences() {
+        const selected = Array.from(
+            document.querySelectorAll(
+                "#preferences input:checked"
+            )
+        ).map(checkbox => checkbox.value);
+
+        try {
+            await apiRequest("/api/preferences", {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    genres: selected
+                })
+            });
+
+            document.getElementById("status").textContent =
+                "Preferences saved successfully!";
+
+        } catch (error) {
+            document.getElementById("status").textContent =
+                error.message;
+        }
+    }
+
+
+    // Delete saved preferences
+    async function clearPreferences() {
+        try {
+            await apiRequest("/api/preferences", {
+                method: "DELETE"
+            });
+
+            await loadPreferences();
+
+            document.getElementById("status").textContent =
+                "Preferences cleared.";
+
+        } catch (error) {
+            document.getElementById("status").textContent =
+                error.message;
+        }
+    }
+
+
+    // Get a personalized recommendation
+    async function recommendMovie() {
+        document.getElementById("resultsTitle").textContent =
+            "Recommended Movie";
+
+        try {
+            const data = await apiRequest("/recommendations");
+
+            document.getElementById("resultsTitle").textContent =
+                "Recommended Movie - " +
+                capitalize(data.selected_genre);
+
+            showMovies([data.recommendation]);
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+
+    // Allow searching with the Enter key
+    document.getElementById("title").addEventListener(
+        "keydown", event => {
+            if (event.key === "Enter") {
+                searchMovies();
+            }
+        }
+    );
+
+    loadPreferences();
+
+</script>
+
+</body>
+</html>
