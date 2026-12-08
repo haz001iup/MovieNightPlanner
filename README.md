@@ -79,6 +79,36 @@ To stop the application, press Ctrl+C in the terminal.
 | DELETE | /preferences | 5002 |
 | GET | /recommendations | 5003 |
 
+## Testing
+
+The project includes automated unit tests and integration tests to verify the functionality of the microservices.
+
+### Unit Tests
+
+Run the unit tests using:
+
+`python -m unittest test_services -v`
+
+These tests check movie searching, preference management, and recommendation functionality.
+
+**Results: 10 tests passed.**
+
+### Integration Tests
+
+First, start the application:
+
+`python run.py`
+
+Open a second terminal in the project folder and run:
+
+`python -m unittest test_integration -v`
+
+These tests check movie searching, movie details, and the recommendation workflow across the running services.
+
+**Results: 3 tests passed.**
+
+**Total: 13 automated tests passed.**
+
 ## Data Storage
 
 User preferences are stored locally in `preferences.json`. Preferences remain saved after the application is restarted.
